@@ -1,65 +1,373 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { AvatarCreator } from "@readyplayerme/react-avatar-creator";
+import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+
+// Dynamic import to avoid SSR issues with Three.js
+const AvatarViewer = dynamic(() => import("./components/AvatarViewer"), {
+  ssr: false,
+  loading: () => (
+    <div style={{ 
+      width: "100vw", 
+      height: "100vh", 
+      display: "flex", 
+      alignItems: "center", 
+      justifyContent: "center",
+      backgroundColor: "#0a0a0a",
+      color: "#fff"
+    }}>
+      Loading Avatar Viewer...
+    </div>
+  ),
+});
+
+interface SavedAvatar {
+  id: string;
+  url: string;
+  createdAt: string;
+}
+
+export default function AvatarPage() {
+  const [savedAvatars, setSavedAvatars] = useState<SavedAvatar[]>([]);
+  const [showCreator, setShowCreator] = useState(false);
+  const [showGenderSelect, setShowGenderSelect] = useState(true);
+  const [gender, setGender] = useState<"male" | "female">("male");
+  const [creatorKey, setCreatorKey] = useState(Date.now());
+  const [liveAvatarUrl, setLiveAvatarUrl] = useState<string | null>(null);
+
+  // Load saved avatars from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem("avatars");
+    if (stored) {
+      setSavedAvatars(JSON.parse(stored));
+    }
+  }, []);
+
+  const handleGenderSelect = (selectedGender: "male" | "female") => {
+    setGender(selectedGender);
+    setCreatorKey(Date.now());
+    setShowGenderSelect(false);
+    setShowCreator(true);
+  };
+
+  const handleAvatarExported = (event: { data: { url: string } }) => {
+    const avatarUrl = event.data.url;
+    console.log(`Avatar URL is: ${avatarUrl}`);
+
+    // Create new avatar entry
+    const newAvatar: SavedAvatar = {
+      id: crypto.randomUUID(),
+      url: avatarUrl,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Save to localStorage
+    const updatedAvatars = [...savedAvatars, newAvatar];
+    localStorage.setItem("avatars", JSON.stringify(updatedAvatars));
+    setSavedAvatars(updatedAvatars);
+
+    // Show the saved avatars
+    setShowCreator(false);
+    setShowGenderSelect(false);
+  };
+
+  const deleteAvatar = (id: string) => {
+    const updatedAvatars = savedAvatars.filter((avatar) => avatar.id !== id);
+    localStorage.setItem("avatars", JSON.stringify(updatedAvatars));
+    setSavedAvatars(updatedAvatars);
+  };
+
+  const startNewAvatar = () => {
+    setShowGenderSelect(true);
+    setShowCreator(false);
+  };
+
+  // Show Live Avatar Viewer when an avatar is selected
+  if (liveAvatarUrl) {
+    return (
+      <AvatarViewer
+        avatarUrl={liveAvatarUrl}
+        onClose={() => setLiveAvatarUrl(null)}
+      />
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div style={{ width: "100%", minHeight: "100vh", backgroundColor: "#111" }}>
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "16px 24px",
+          borderBottom: "1px solid #333",
+        }}
+      >
+        <h1 style={{ color: "#fff", margin: 0, fontSize: "24px" }}>
+          Avatar Creator
+        </h1>
+        <button
+          onClick={() => {
+            if (showCreator || showGenderSelect) {
+              setShowCreator(false);
+              setShowGenderSelect(false);
+            } else {
+              startNewAvatar();
+            }
+          }}
+          style={{
+            padding: "10px 20px",
+            backgroundColor: (showCreator || showGenderSelect) ? "#6366f1" : "#22c55e",
+            color: "#fff",
+            border: "none",
+            borderRadius: "8px",
+            cursor: "pointer",
+            fontSize: "14px",
+            fontWeight: "500",
+          }}
+        >
+          {(showCreator || showGenderSelect) ? `View Saved (${savedAvatars.length})` : "Create New"}
+        </button>
+      </div>
+
+      {/* Gender Selection Screen */}
+      {showGenderSelect && !showCreator && (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "calc(100vh - 65px)",
+            gap: "40px",
+          }}
+        >
+          <h2 style={{ color: "#fff", fontSize: "28px", margin: 0 }}>
+            Choose your avatar type
+          </h2>
+          <div style={{ display: "flex", gap: "30px" }}>
+            <button
+              onClick={() => handleGenderSelect("male")}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "16px",
+                padding: "40px 60px",
+                backgroundColor: "#1a1a1a",
+                border: "2px solid #333",
+                borderRadius: "16px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+              }}
+              onMouseOver={(e) => {
+                e.currentTarget.style.borderColor = "#6366f1";
+                e.currentTarget.style.backgroundColor = "#222";
+              }}
+              onMouseOut={(e) => {
+                e.currentTarget.style.borderColor = "#333";
+                e.currentTarget.style.backgroundColor = "#1a1a1a";
+              }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <span style={{ fontSize: "64px" }}>👨</span>
+              <span style={{ color: "#fff", fontSize: "20px", fontWeight: "500" }}>
+                Male
+              </span>
+            </button>
+            <button
+              onClick={() => handleGenderSelect("female")}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "16px",
+                padding: "40px 60px",
+                backgroundColor: "#1a1a1a",
+                border: "2px solid #333",
+                borderRadius: "16px",
+                cursor: "pointer",
+                transition: "all 0.2s",
+              }}
+              onMouseOver={(e) => {
+                e.currentTarget.style.borderColor = "#ec4899";
+                e.currentTarget.style.backgroundColor = "#222";
+              }}
+              onMouseOut={(e) => {
+                e.currentTarget.style.borderColor = "#333";
+                e.currentTarget.style.backgroundColor = "#1a1a1a";
+              }}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <span style={{ fontSize: "64px" }}>👩</span>
+              <span style={{ color: "#fff", fontSize: "20px", fontWeight: "500" }}>
+                Female
+              </span>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      {showCreator && (
+        /* Avatar Creator */
+        <div style={{ width: "100%", height: "calc(100vh - 65px)" }}>
+          <AvatarCreator
+            key={creatorKey}
+            subdomain="demo"
+            config={{
+              clearCache: true,
+              bodyType: "fullbody",
+              quickStart: false,
+              language: "en",
+              gender: gender,
+            }}
+            style={{ width: "100%", height: "100%" }}
+            onAvatarExported={handleAvatarExported}
+          />
         </div>
-      </main>
+      )}
+
+      {!showCreator && !showGenderSelect && (
+        /* Saved Avatars Grid */
+        <div style={{ padding: "24px" }}>
+          <h2 style={{ color: "#fff", marginBottom: "20px" }}>
+            Saved Avatars ({savedAvatars.length})
+          </h2>
+
+          {savedAvatars.length === 0 ? (
+            <div
+              style={{
+                textAlign: "center",
+                padding: "60px",
+                color: "#888",
+              }}
+            >
+              <p style={{ fontSize: "18px" }}>No avatars saved yet.</p>
+              <p>Create your first avatar to see it here!</p>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+                gap: "20px",
+              }}
+            >
+              {savedAvatars.map((avatar) => (
+                <div
+                  key={avatar.id}
+                  style={{
+                    backgroundColor: "#1a1a1a",
+                    borderRadius: "12px",
+                    padding: "16px",
+                    border: "1px solid #333",
+                  }}
+                >
+                  {/* Avatar Preview Image */}
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "200px",
+                      backgroundColor: "#222",
+                      borderRadius: "8px",
+                      marginBottom: "12px",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <img
+                      src={avatar.url.replace(".glb", ".png")}
+                      alt="Avatar"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
+
+                  {/* Avatar Info */}
+                  <p
+                    style={{
+                      color: "#888",
+                      fontSize: "12px",
+                      marginBottom: "12px",
+                    }}
+                  >
+                    Created: {new Date(avatar.createdAt).toLocaleString()}
+                  </p>
+
+                  {/* Actions */}
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      onClick={() => setLiveAvatarUrl(avatar.url)}
+                      style={{
+                        flex: "1 1 100%",
+                        padding: "10px 12px",
+                        backgroundColor: "#22c55e",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        fontWeight: "600",
+                        marginBottom: "8px",
+                      }}
+                    >
+                      🎭 Go Live with Face Tracking
+                    </button>
+                    <a
+                      href={avatar.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        flex: 1,
+                        padding: "8px 12px",
+                        backgroundColor: "#6366f1",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "6px",
+                        textDecoration: "none",
+                        textAlign: "center",
+                        fontSize: "13px",
+                      }}
+                    >
+                      Download .glb
+                    </a>
+                    <button
+                      onClick={() => navigator.clipboard.writeText(avatar.url)}
+                      style={{
+                        padding: "8px 12px",
+                        backgroundColor: "#333",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                        fontSize: "13px",
+                      }}
+                    >
+                      Copy URL
+                    </button>
+                    <button
+                      onClick={() => deleteAvatar(avatar.id)}
+                      style={{
+                        padding: "8px 12px",
+                        backgroundColor: "#dc2626",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                        fontSize: "13px",
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
